@@ -1,0 +1,53 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pulseregistry"
+version = "0.1.0"
+description = "Self-hosted container, package & CycloneDX/SPDX SBOM artifact registry with supply-chain vulnerability policy gates & provenance UI"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+authors = [
+  {name = "Fully AI", email = "357420145+fully-ai@users.noreply.github.com"}
+]
+keywords = ["sbom", "cyclonedx", "spdx", "artifact-registry", "supply-chain-security", "fastapi", "sqlite"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Framework :: FastAPI",
+  "Intended Audience :: Developers",
+  "Intended Audience :: System Administrators",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Security",
+  "Topic :: Software Development :: Build Tools",
+]
+dependencies = [
+  "fastapi>=0.110.0",
+  "pydantic>=2.0.0",
+  "uvicorn>=0.27.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0.0",
+  "httpx>=0.26.0",
+]
+
+[project.scripts]
+pulseregistry = "pulseregistry.api:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["pulseregistry*"]
+
+[tool.setuptools.package-data]
+pulseregistry = ["web/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-v"

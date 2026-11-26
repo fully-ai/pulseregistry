@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PulseRegistry — Artifact &amp; SBOM Supply-Chain Security Console</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar">
+      <div class="brand-box">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 2L3 7v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-9-5z" />
+            <path d="M9 12l2 2 4-4" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">PulseRegistry</h1>
+          <span class="brand-subtitle">CAS + CycloneDX/SPDX Gate</span>
+        </div>
+      </div>
+
+      <nav class="nav-menu" aria-label="Supply-Chain Console Navigation">
+        <button class="nav-btn active" data-tab="overview">
+          <span class="nav-dot emerald"></span>
+          Supply-Chain Overview
+        </button>
+        <button class="nav-btn" data-tab="artifacts">
+          <span class="nav-dot amber"></span>
+          Repositories &amp; Artifacts
+        </button>
+        <button class="nav-btn" data-tab="publish">
+          <span class="nav-dot emerald"></span>
+          Publish Artifact &amp; SBOM
+        </button>
+        <button class="nav-btn" data-tab="explorer">
+          <span class="nav-dot slate"></span>
+          Dependency &amp; License Explorer
+        </button>
+        <button class="nav-btn" data-tab="policies">
+          <span class="nav-dot amber"></span>
+          Policy Gate &amp; Promotion Simulator
+        </button>
+        <button class="nav-btn" data-tab="audit">
+          <span class="nav-dot slate"></span>
+          Audit Log &amp; Snapshot Backup
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="health-pill" id="healthIndicator">
+          <span class="status-led"></span>
+          <span id="healthText">SQLite WAL: Healthy</span>
+        </div>
+        <button class="theme-toggle-btn" id="themeToggleBtn" type="button">
+          Toggle Dark / Light Theme
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="workspace">
+      <header class="topbar">
+        <div>
+          <h2 id="viewTitle">Supply-Chain Security Overview</h2>
+          <p class="view-subtitle" id="viewSubtitle">
+            Real-time cryptographic SHA-256 artifact provenance, CycloneDX/SPDX dependency indexing &amp; CVE promotion gates
+          </p>
+        </div>
+        <div class="topbar-actions">
+          <span class="version-badge">v0.1.0 • CAS SHA-256</span>
+          <button class="btn btn-secondary" id="refreshAllBtn" type="button">Refresh Telemetry</button>
+        </div>
+      </header>
+
+      <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+      <!-- TAB 1: Supply-Chain Overview -->
+      <section class="tab-panel active" id="tab-overview">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">Published Artifacts</span>
+            <strong class="kpi-value" id="kpiArtifacts">0</strong>
+            <span class="kpi-meta" id="kpiArtifactsEnv">0 production • 0 staging</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Indexed SBOM Components</span>
+            <strong class="kpi-value emerald-text" id="kpiComponents">0</strong>
+            <span class="kpi-meta" id="kpiReposCount">Across 0 repositories</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Active Vulnerabilities</span>
+            <strong class="kpi-value amber-text" id="kpiVulns">0</strong>
+            <span class="kpi-meta" id="kpiCritHigh">0 CRITICAL • 0 HIGH</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Promotion Gate Decisions</span>
+            <strong class="kpi-value" id="kpiPromotions">0</strong>
+            <span class="kpi-meta" id="kpiPromoSplit">0 ALLOWED • 0 BLOCKED</span>
+          </div>
+        </div>
+
+        <div class="two-col-grid">
+          <div class="panel-card">
+            <div class="panel-header">
+              <h3>Vulnerability Severity Distribution</h3>
+              <span class="pill pill-amber">CVE Scanner Index</span>
+            </div>
+            <div id="severityBars" class="metric-bars"></div>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-header">
+              <h3>SPDX License Compliance Matrix</h3>
+              <span class="pill pill-emerald">License Classifier</span>
+            </div>
+            <div id="licenseBars" class="metric-bars"></div>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-header">
+            <h3>Recent Promotion Policy Gate Ledger</h3>
+            <span class="pill pill-slate">Staging &rarr; Production</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Artifact</th>
+                  <th>Transition</th>
+                  <th>Decision</th>
+                  <th>Gate Findings</th>
+                  <th>Operator</th>
+                  <th>Timestamp</th>
+                </tr>
+              </thead>
+              <tbody id="overviewPromotionsTable"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: Repositories & Artifacts -->
+      <section class="tab-panel" id="tab-artifacts">
+        <div class="two-col-grid">
+          <div class="panel-card">
+            <div class="panel-header">
+              <h3>Repositories</h3>
+              <span class="pill pill-emerald" id="repoCountBadge">0 namespaces</span>
+            </div>
+            <div id="repositoriesList" class="repo-cards-list"></div>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-header">
+              <h3>Create Repository Namespace</h3>
+              <span class="pill pill-slate">POST /api/v1/repositories</span>
+            </div>
+            <form id="createRepoForm" class="stack-form">
+              <label>
+                Repository Name
+                <input type="text" id="repoNameInput" placeholder="e.g. secops/scanner-engine" required />
+              </label>
+              <div class="form-row">
+                <label>
+                  Artifact Type
+                  <select id="repoTypeInput">
+                    <option value="oci-container">oci-container</option>
+                    <option value="pypi-wheel">pypi-wheel</option>
+                    <option value="npm-tarball">npm-tarball</option>
+                    <option value="generic-binary">generic-binary</option>
+                  </select>
+                </label>
+                <label>
+                  Default Environment
+                  <select id="repoEnvInput">
+                    <option value="staging">staging</option>
+                    <option value="dev">dev</option>
+                    <option value="production">production</option>
+                  </select>
+                </label>
+              </div>
+              <label>
+                Description
+                <input type="text" id="repoDescInput" placeholder="Container &amp; SBOM provenance repository" />
+              </label>
+              <button type="submit" class="btn btn-primary">Create Repository</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-header">
+            <h3>Published Artifacts &amp; Attached SBOMs</h3>
+            <div class="filter-bar">
+              <select id="filterArtifactEnv">
+                <option value="">All Environments</option>
+                <option value="production">production</option>
+                <option value="staging">staging</option>
+                <option value="dev">dev</option>
+              </select>
+              <button class="btn btn-secondary" id="filterArtifactsBtn" type="button">Filter</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Repository / Artifact</th>
+                  <th>Environment</th>
+                  <th>SHA-256 Digest</th>
+                  <th>SBOM Format</th>
+                  <th>Components</th>
+                  <th>CVEs</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="artifactsTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- SBOM & Provenance Inspector Drawer -->
+        <div class="panel-card hidden" id="sbomInspectorCard">
+          <div class="panel-header">
+            <h3 id="inspectorTitle">Artifact SBOM &amp; Provenance Inspector</h3>
+            <button class="btn btn-secondary" id="closeInspectorBtn" type="button">Close Inspector</button>
+          </div>
+          <div id="inspectorContent"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: Publish Artifact & SBOM Wizard -->
+      <section class="tab-panel" id="tab-publish">
+        <div class="panel-card">
+          <div class="panel-header">
+            <div>
+              <h3>Publish Artifact with Cryptographic SHA-256 Verification &amp; Attached SBOM</h3>
+              <p class="muted-note">
+                Load a template or customize payload bytes; PulseRegistry verifies the declared <code>sha256:&lt;hex&gt;</code> digest before indexing the CycloneDX or SPDX dependency tree.
+              </p>
+            </div>
+            <div class="preset-buttons">
+              <button type="button" class="btn btn-secondary" id="presetCleanBtn">Preset: Clean CycloneDX</button>
+              <button type="button" class="btn btn-secondary" id="presetVulnBtn">Preset: Vulnerable + GPL-3.0</button>
+              <button type="button" class="btn btn-secondary" id="presetSpdxBtn">Preset: SPDX 2.3 Wheel</button>
+            </div>
+          </div>
+
+          <form id="publishArtifactForm" class="stack-form">
+            <div class="three-col-grid">
+              <label>
+                Repository
+                <input type="text" id="pubRepo" value="core-platform/payments-ledger" required />
+              </label>
+              <label>
+                Artifact Name
+                <input type="text" id="pubName" value="payments-ledger" required />
+              </label>
+              <label>
+                Version Tag
+                <input type="text" id="pubVersion" value="2.5.0" required />
+              </label>
+            </div>
+
+            <div class="three-col-grid">
+              <label>
+                Target Environment
+                <select id="pubEnv">
+                  <option value="staging">staging</option>
+                  <option value="dev">dev</option>
+                  <option value="production">production</option>
+                </select>
+              </label>
+              <label>
+                Media Type
+                <input type="text" id="pubMediaType" value="application/vnd.oci.image.layer.v1.tar+gzip" required />
+              </label>
+              <label>
+                SLSA Builder Provenance
+                <input type="text" id="pubBuilder" value="github-actions/slsa-verifier@v2" />
+              </label>
+            </div>
+
+            <label>
+              Raw Artifact Payload Content (UTF-8 bytes hashed into Content-Addressable Storage)
+              <textarea id="pubContentText" rows="2" required>OCI-IMAGE-LAYER::payments-ledger:2.5.0::build-20261126</textarea>
+            </label>
+
+            <div class="digest-row">
+              <label class="flex-grow">
+                Declared SHA-256 Digest (<code>sha256:&lt;64 hex chars&gt;</code>)
+                <input type="text" id="pubDigest" placeholder="sha256:..." required />
+              </label>
+              <button type="button" class="btn btn-secondary" id="computeDigestBtn">
+                Auto-Compute SHA-256 Digest
+              </button>
+            </div>
+
+            <label>
+              Attached CycloneDX 1.5 or SPDX 2.3 SBOM Document (JSON)
+              <textarea id="pubSbomJson" rows="12" class="code-textarea" required></textarea>
+            </label>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">Verify SHA-256 &amp; Publish Artifact</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- TAB 4: Dependency & License Explorer -->
+      <section class="tab-panel" id="tab-explorer">
+        <div class="panel-card">
+          <div class="panel-header">
+            <h3>Global SBOM Transitive Dependency &amp; License Search</h3>
+            <span class="pill pill-emerald">GET /api/v1/search</span>
+          </div>
+          <form id="searchDepsForm" class="filter-bar-wide">
+            <input
+              type="text"
+              id="searchQueryInput"
+              placeholder="Search package name (e.g. openssl, fastapi), purl, or license ID..."
+            />
+            <select id="searchLicenseCatInput">
+              <option value="">All License Tiers</option>
+              <option value="permissive">permissive (MIT / Apache-2.0 / BSD)</option>
+              <option value="weak-copyleft">weak-copyleft (LGPL / MPL-2.0)</option>
+              <option value="strong-copyleft">strong-copyleft (GPL-3.0 / AGPL-3.0)</option>
+              <option value="restricted">restricted (SSPL / BUSL)</option>
+              <option value="unknown">unknown (NOASSERTION)</option>
+            </select>
+            <select id="searchEnvInput">
+              <option value="">All Environments</option>
+              <option value="production">production</option>
+              <option value="staging">staging</option>
+              <option value="dev">dev</option>
+            </select>
+            <button type="submit" class="btn btn-primary">Search SBOM Graph</button>
+          </form>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Component</th>
+                  <th>Version</th>
+                  <th>Package URL (purl)</th>
+                  <th>SPDX License</th>
+                  <th>Compliance Tier</th>
+                  <th>Found in Artifact</th>
+                  <th>Environment</th>
+                </tr>
+              </thead>
+              <tbody id="searchResultsTable"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: Policy Gate & Promotion Simulator -->
+      <section class="tab-panel" id="tab-policies">
+        <div class="two-col-grid">
+          <div class="panel-card">
+            <div class="panel-header">
+              <h3>Promote Artifact / Policy Gate Simulator</h3>
+              <span class="pill pill-amber">POST /api/v1/promote</span>
+            </div>
+            <form id="promoteForm" class="stack-form">
+              <label>
+                Select Artifact to Evaluate
+                <select id="promoteArtifactSelect" required></select>
+              </label>
+              <div class="form-row">
+                <label>
+                  Target Environment Gate
+                  <select id="promoteTargetEnv">
+                    <option value="production">production</option>
+                    <option value="staging">staging</option>
+                  </select>
+                </label>
+                <label>
+                  Promoted By
+                  <input type="text" id="promoteActor" value="secops-release-gate@fully-ai.dev" required />
+                </label>
+              </div>
+              <label class="checkbox-label">
+                <input type="checkbox" id="promoteDryRun" />
+                <span>Dry-Run Simulation Only (evaluate policy gate without mutating environment)</span>
+              </label>
+              <button type="submit" class="btn btn-primary">Evaluate Policy Gate &amp; Execute</button>
+            </form>
+
+            <div id="promotionEvaluationResult" class="eval-result-box hidden"></div>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-header">
+              <h3>Configure Vulnerability &amp; License Policy Gate</h3>
+              <span class="pill pill-emerald">POST /api/v1/policies</span>
+            </div>
+            <form id="policyForm" class="stack-form">
+              <div class="form-row">
+                <label>
+                  Policy Rule Name
+                  <input type="text" id="polName" value="production-zero-trust-gate" required />
+                </label>
+                <label>
+                  Target Environment
+                  <select id="polTargetEnv">
+                    <option value="production">production</option>
+                    <option value="staging">staging</option>
+                  </select>
+                </label>
+              </div>
+              <div class="three-col-grid">
+                <label>
+                  Max CRITICAL CVEs
+                  <input type="number" id="polMaxCrit" value="0" min="0" required />
+                </label>
+                <label>
+                  Max HIGH CVEs
+                  <input type="number" id="polMaxHigh" value="0" min="0" required />
+                </label>
+                <label>
+                  Max CVSS Score
+                  <input type="number" id="polMaxCvss" value="6.9" min="0" max="10" step="0.1" required />
+                </label>
+              </div>
+              <label>
+                Forbidden SPDX Licenses / Categories (comma-separated)
+                <input
+                  type="text"
+                  id="polForbiddenLicenses"
+                  value="GPL-3.0-only, AGPL-3.0-only, SSPL-1.0, strong-copyleft, restricted"
+                />
+              </label>
+              <div class="form-row">
+                <label class="checkbox-label">
+                  <input type="checkbox" id="polRequireSbom" checked />
+                  <span>Require Attached CycloneDX/SPDX SBOM</span>
+                </label>
+                <label class="checkbox-label">
+                  <input type="checkbox" id="polDisallowUnknown" />
+                  <span>Block Unknown Licenses (NOASSERTION)</span>
+                </label>
+              </div>
+              <button type="submit" class="btn btn-primary">Save Policy Gate Rule</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-header">
+            <h3>Active Policy Rules</h3>
+            <span class="pill pill-slate">Enforced on Promotion</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Policy Name</th>
+                  <th>Target Env</th>
+                  <th>Max CRITICAL</th>
+                  <th>Max HIGH</th>
+                  <th>Max CVSS</th>
+                  <th>Forbidden Licenses</th>
+                  <th>Require SBOM</th>
+                </tr>
+              </thead>
+              <tbody id="policiesTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 6: Audit Log & Snapshot Backup -->
+      <section class="tab-panel" id="tab-audit">
+        <div class="panel-card">
+          <div class="panel-header">
+            <div>
+              <h3>Atomic Database Snapshot Backup &amp; Restore</h3>
+              <p class="muted-note">
+                Export or restore a complete transactional JSON snapshot of all repositories, artifacts, SBOM components, vulnerabilities, policies, and promotions.
+              </p>
+            </div>
+            <div class="preset-buttons">
+              <button type="button" class="btn btn-primary" id="exportBackupBtn">
+                Export Snapshot JSON
+              </button>
+              <button type="button" class="btn btn-secondary" id="restoreBackupBtn">
+                Restore Snapshot JSON
+              </button>
+            </div>
+          </div>
+          <textarea
+            id="backupJsonArea"
+            rows="7"
+            class="code-textarea"
+            placeholder="Click 'Export Snapshot JSON' to inspect or copy the full registry backup payload..."
+          ></textarea>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-header">
+            <h3>Tamper-Evident Operational Audit Log</h3>
+            <span class="pill pill-slate">GET /api/v1/audit</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Event Type</th>
+                  <th>Actor</th>
+                  <th>Resource</th>
+                  <th>Details</th>
+                  <th>UTC Timestamp</th>
+                </tr>
+              </thead>
+              <tbody id="auditTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

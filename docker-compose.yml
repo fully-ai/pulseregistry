@@ -1,0 +1,18 @@
+services:
+  pulseregistry:
+    build: .
+    container_name: pulseregistry
+    ports:
+      - "8090:8090"
+    environment:
+      PULSEREGISTRY_DB_PATH: /data/pulseregistry.db
+      PULSEREGISTRY_BLOB_DIR: /data/blobs
+      PULSEREGISTRY_SEED_DEMO: "true"
+      PULSEREGISTRY_RATE_LIMIT: "180"
+      PULSEREGISTRY_RATE_WINDOW: "60"
+    volumes:
+      - pulseregistry_data:/data
+    restart: unless-stopped
+
+volumes:
+  pulseregistry_data:
